@@ -1,0 +1,48 @@
+ ORG 0000H
+
+; UART INIT
+MOV TMOD, #20H
+MOV TH1, #0FDH
+MOV SCON, #50H
+SETB TR1
+
+MAIN:
+MOV A, #'A'        ; Data
+ACALL SEND_PACKET
+ACALL RECEIVE_ACK
+SJMP MAIN
+
+; -------------------
+SEND_PACKET:
+MOV SBUF, #'<'     ; Start
+ACALL WAIT_TX
+
+MOV SBUF, A        ; Data
+ACALL WAIT_TX
+
+MOV B, A           ; Copy for checksum
+MOV SBUF, B        ; Simple checksum
+ACALL WAIT_TX
+
+MOV SBUF, #'>'     ; Stop
+ACALL WAIT_TX
+RET
+
+WAIT_TX:
+JNB TI, WAIT_TX
+CLR TI
+RET
+
+; -------------------
+RECEIVE_ACK:
+WAIT_RX:
+JNB RI, WAIT_RX
+MOV A, SBUF
+CLR RI
+
+CJNE A, #'K', RETRY   ; 'K' = ACK
+RET
+
+RETRY:
+ACALL SEND_PACKET
+RET
